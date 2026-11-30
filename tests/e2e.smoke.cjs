@@ -36,8 +36,10 @@ assert.ok(viewerPackage.dependencies.next);
 assert.match(mobileEntry, /export default function TravelerScreen/);
 assert.match(tripRoute, /export default function ActiveTripScreen/);
 assert.match(viewerEntry, /export default function PublicViewerPage/);
-assert.match(tokenRoute, /export default function SharedTripPage/);
+assert.match(tokenRoute, /export default async function SharedTripPage/);
+assert.ok(readRequired(path.join("apps", "viewer", "components", "TripViewer.tsx")));
+assert.ok(readRequired(path.join("tests", "e2e", "public-trip-viewer.spec.ts")));
 
 console.log(
-  "E2E scaffold checks passed (mobile and tokenized viewer routes are configured).",
+  "E2E prerequisites passed (mobile and tokenized viewer routes are configured).",
 );
