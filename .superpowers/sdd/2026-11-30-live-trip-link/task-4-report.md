@@ -85,3 +85,23 @@ origin-only referrer so the token path is never sent to Google.
 - Subject: `feat: add public trip viewer`
 - Commit hash: the containing commit (resolve with `git rev-parse HEAD`).
 - Trailer: `Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>`
+
+## Follow-up review: refresh failure and unavailable location
+
+The Task 4 review found that a failed refresh after a successful response kept
+the previous trip and location visible, and that a successful response with no
+location retained the prior update timestamp. The viewer now clears trip and
+timestamp state for every refresh failure and reports the generic unavailable
+state. Successful active responses without a location clear the timestamp and
+show “Waiting for location” rather than stale.
+
+Added E2E coverage for valid-to-404, valid-to-network-failure, and fresh-to-null
+transitions. The prior polling assertion incorrectly expected stale after the
+null response; it now verifies unavailable and no last-update timestamp.
+
+Verification:
+
+- Regression E2E cases failed before the fix with the prior Live/stale states.
+- `pnpm test:web` — passed; 2 files, 6 tests.
+- `pnpm test:e2e` — passed; all 9 Playwright scenarios.
+- `pnpm typecheck` — passed.

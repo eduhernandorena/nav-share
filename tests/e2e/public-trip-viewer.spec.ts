@@ -277,6 +277,59 @@ test("invalid tokens show a generic unavailable state without trip details", asy
   await expect(page.getByText("Trip not found")).toHaveCount(0);
 });
 
+test("a later 404 clears previously rendered trip details", async ({ page }) => {
+  const now = new Date();
+  await page.clock.pauseAt(now);
+  const requests = await mockSharedTrip(page, (call) => call === 1
+    ? {
+      status: 200,
+      body: activeTrip(now.toISOString()),
+    }
+    : {
+      status: 404,
+      body: { error: "Trip not found" },
+    });
+
+  await page.goto(`/t/${TOKEN}`);
+  await expect(page.getByRole("status")).toHaveText("Live");
+  await expect(page.getByText(/Last updated/i)).toBeVisible();
+  await expect(page.getByTestId("trip-map")).toBeVisible();
+
+  await page.clock.fastForward(10_000);
+  await expect.poll(() => requests.length).toBe(2);
+
+  await expect(page.getByRole("status")).toHaveText("Trip unavailable");
+  await expect(page.getByText(/Last updated/i)).toHaveCount(0);
+  await expect(page.getByTestId("trip-map")).toHaveCount(0);
+});
+
+test("a network failure clears previously rendered trip details", async ({ page }) => {
+  const now = new Date();
+  await page.clock.pauseAt(now);
+  await installFakeGoogleMaps(page);
+  const requests: Request[] = [];
+  await page.route("**/functions/v1/get-shared-trip", async (route) => {
+    requests.push(route.request());
+    if (requests.length === 1) {
+      await respondWith(route, 200, activeTrip(now.toISOString()));
+    } else {
+      await route.abort("failed");
+    }
+  });
+
+  await page.goto(`/t/${TOKEN}`);
+  await expect(page.getByRole("status")).toHaveText("Live");
+  await expect(page.getByText(/Last updated/i)).toBeVisible();
+  await expect(page.getByTestId("trip-map")).toBeVisible();
+
+  await page.clock.fastForward(10_000);
+  await expect.poll(() => requests.length).toBe(2);
+
+  await expect(page.getByRole("status")).toHaveText("Trip unavailable");
+  await expect(page.getByText(/Last updated/i)).toHaveCount(0);
+  await expect(page.getByTestId("trip-map")).toHaveCount(0);
+});
+
 test("the viewer polls every ten seconds and replaces position with the latest response", async ({
   page,
 }) => {
@@ -304,7 +357,8 @@ test("the viewer polls every ten seconds and replaces position with the latest r
       .find((marker) => marker.title === "Current position")?.latitude,
   )).toBe(nextPosition.latitude);
   await expect.poll(() => requests.length, { timeout: 12_000 }).toBeGreaterThanOrEqual(3);
-  await expect(page.getByRole("status")).toHaveText("Location is stale");
+  await expect(page.getByRole("status")).toHaveText("Waiting for location");
+  await expect(page.getByText(/Last updated/i)).toHaveCount(0);
   const mapCount = await page.evaluate(
     () => (window as unknown as { __testGoogleMaps: FakeMapState }).__testGoogleMaps.mapCount,
   );

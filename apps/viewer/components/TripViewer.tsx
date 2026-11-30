@@ -34,11 +34,15 @@ export function TripViewer({ token }: TripViewerProps) {
           setLastUpdatedAt(null);
         } else if (sharedTrip.location) {
           setLastUpdatedAt(sharedTrip.location.recordedAt);
+        } else {
+          setLastUpdatedAt(null);
         }
         setLoadState("ready");
       } catch {
         if (!disposed) {
-          setLoadState((state) => state === "loading" ? "failed" : "ready");
+          setTrip(null);
+          setLastUpdatedAt(null);
+          setLoadState("failed");
         }
       } finally {
         inFlight = false;
