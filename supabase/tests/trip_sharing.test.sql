@@ -162,8 +162,8 @@ select is(
     41.4,
     -70.4
   ),
-  'ignored',
-  'a repeated sequence cannot replace the existing position'
+  'updated',
+  'first location sequence is accepted'
 );
 select is(
   public.record_trip_location(
@@ -173,8 +173,8 @@ select is(
     42.4,
     -71.4
   ),
-  'updated',
-  'first location sequence is accepted'
+  'ignored',
+  'a repeated sequence cannot replace the existing position'
 );
 select is(
   public.record_trip_location(
