@@ -1,0 +1,22 @@
+{
+  "name": "live-trip-link",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.11.0",
+  "scripts": {
+    "test:contracts": "vitest run --config vitest.config.ts packages/contracts",
+    "test:mobile": "vitest run --config vitest.config.ts apps/mobile",
+    "test:web": "vitest run --config vitest.config.ts apps/viewer",
+    "test:db": "node tests/db.smoke.cjs",
+    "test:functions": "node tests/functions.smoke.cjs",
+    "test:e2e": "node tests/e2e.smoke.cjs",
+    "typecheck": "tsc -p tsconfig.base.json --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.15"
+  }
+}

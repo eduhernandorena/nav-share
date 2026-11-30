@@ -1,0 +1,10 @@
+{
+  "expo": {
+    "name": "Live Trip Link",
+    "slug": "live-trip-link",
+    "scheme": "live-trip-link",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "platforms": ["ios", "android"]
+  }
+}
