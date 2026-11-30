@@ -64,6 +64,53 @@ describe("background location", () => {
     expect(dependencies.unregisterTask).not.toHaveBeenCalled();
   });
 
+  it("keeps replacement trip tracking registered when it starts during unregister", async () => {
+    let activeTripId = "trip-A";
+    let taskRegistered = true;
+    let finishUnregister!: () => void;
+    const unregisterGate = new Promise<void>((resolve) => {
+      finishUnregister = resolve;
+    });
+    let unregisterStarted!: () => void;
+    const unregisterStartedSignal = new Promise<void>((resolve) => {
+      unregisterStarted = resolve;
+    });
+    const dependencies = {
+      getBackgroundPermission: vi.fn(async () => true),
+      isTaskRegistered: vi.fn(async () => taskRegistered),
+      registerTask: vi.fn(async () => {
+        taskRegistered = true;
+      }),
+      unregisterTask: vi.fn(async () => {
+        unregisterStarted();
+        await unregisterGate;
+        taskRegistered = false;
+      }),
+      getActiveTrip: vi.fn(async () => ({
+        ...activeTrip(),
+        tripId: activeTripId,
+      })),
+      saveActiveTrip: vi.fn(async () => undefined),
+      updateLocation: vi.fn(async () => "updated" as const),
+      now: () => new Date("2026-11-30T12:00:00.000Z"),
+    };
+    const service = createBackgroundLocationService(dependencies);
+
+    const stoppingTripA = service.stop("trip-A");
+    await unregisterStartedSignal;
+    activeTripId = "trip-B";
+    const startingTripB = service.start("trip-B");
+    for (let turn = 0; turn < 4; turn++) {
+      await Promise.resolve();
+    }
+
+    finishUnregister();
+    await Promise.all([stoppingTripA, startingTripB]);
+
+    expect(taskRegistered).toBe(true);
+    expect(dependencies.registerTask).toHaveBeenCalledTimes(1);
+  });
+
   it("serializes concurrent callbacks with increasing persisted sequences", async () => {
     const trip = activeTrip();
     const sequences: number[] = [];

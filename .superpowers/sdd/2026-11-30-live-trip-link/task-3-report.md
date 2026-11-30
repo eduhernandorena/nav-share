@@ -90,3 +90,13 @@ Added a concurrency regression that reads active trip A, swaps active state to B
 - Targeted mobile tests — **PASS**, 2 files / 12 tests.
 - `pnpm test:mobile` — **PASS**, 6 files / 21 tests.
 - `pnpm typecheck` — **PASS**.
+
+## Scoped re-review: serialize background task lifecycle operations
+
+The expected-trip check still left a race between checking trip A and native unregistration: trip B could become active and call `start()` while the old task still appeared registered, then the pending unregister would disable B's tracking. Background task `start()` and `stop()` operations now share a serialized lifecycle queue. A replacement start therefore rechecks registration only after an in-flight stop finishes and re-registers the task when needed.
+
+Added a regression test that pauses A's native unregistration, activates trip B and attempts to start it during that window, then verifies B's tracking remains registered. The test failed before the fix (the task ended unregistered) and passes with serialized lifecycle operations.
+
+- `pnpm exec vitest run --config vitest.config.ts apps/mobile/src/location/backgroundLocation.test.ts` — **PASS**, 1 file / 8 tests.
+- `pnpm test:mobile` — **PASS**, 6 files / 22 tests.
+- `pnpm typecheck` — **PASS**.

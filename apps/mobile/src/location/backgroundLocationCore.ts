@@ -33,6 +33,18 @@ export function createBackgroundLocationService(
   dependencies: BackgroundLocationDependencies,
 ) {
   let updateQueue: Promise<void> = Promise.resolve();
+  let lifecycleQueue: Promise<void> = Promise.resolve();
+
+  function runLifecycleOperation<T>(
+    operation: () => Promise<T>,
+  ): Promise<T> {
+    const work = lifecycleQueue.then(operation);
+    lifecycleQueue = work.then(
+      () => undefined,
+      () => undefined,
+    );
+    return work;
+  }
 
   async function sendLocation(sample: LocationSample): Promise<void> {
     if (
@@ -63,27 +75,31 @@ export function createBackgroundLocationService(
   }
 
   return {
-    async start(tripId: string): Promise<void> {
-      if (!(await dependencies.getBackgroundPermission())) {
-        throw new Error("Background location permission is required");
-      }
-      const activeTrip = await dependencies.getActiveTrip();
-      if (!activeTrip || activeTrip.tripId !== tripId) {
-        throw new Error("Active trip state is missing");
-      }
-      if (!(await dependencies.isTaskRegistered())) {
-        await dependencies.registerTask(BACKGROUND_LOCATION_OPTIONS);
-      }
+    start(tripId: string): Promise<void> {
+      return runLifecycleOperation(async () => {
+        if (!(await dependencies.getBackgroundPermission())) {
+          throw new Error("Background location permission is required");
+        }
+        const activeTrip = await dependencies.getActiveTrip();
+        if (!activeTrip || activeTrip.tripId !== tripId) {
+          throw new Error("Active trip state is missing");
+        }
+        if (!(await dependencies.isTaskRegistered())) {
+          await dependencies.registerTask(BACKGROUND_LOCATION_OPTIONS);
+        }
+      });
     },
 
-    async stop(expectedTripId?: string): Promise<void> {
-      if (await dependencies.isTaskRegistered()) {
-        if (
-          expectedTripId !== undefined &&
-          (await dependencies.getActiveTrip())?.tripId !== expectedTripId
-        ) return;
-        await dependencies.unregisterTask();
-      }
+    stop(expectedTripId?: string): Promise<void> {
+      return runLifecycleOperation(async () => {
+        if (await dependencies.isTaskRegistered()) {
+          if (
+            expectedTripId !== undefined &&
+            (await dependencies.getActiveTrip())?.tripId !== expectedTripId
+          ) return;
+          await dependencies.unregisterTask();
+        }
+      });
     },
 
     processLocations(locations: LocationSample[]): Promise<void> {
