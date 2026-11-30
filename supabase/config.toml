@@ -19,3 +19,15 @@ port = 54323
 [auth]
 enabled = true
 site_url = "http://localhost:3000"
+
+[functions.start-trip]
+verify_jwt = true
+
+[functions.update-location]
+verify_jwt = true
+
+[functions.get-shared-trip]
+verify_jwt = false
+
+[functions.end-trip]
+verify_jwt = true

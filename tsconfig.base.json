@@ -6,12 +6,15 @@
     "jsx": "preserve",
     "strict": true,
     "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
     "noEmit": true
   },
   "include": [
     "apps/**/*.ts",
     "apps/**/*.tsx",
     "packages/**/*.ts",
+    "supabase/functions/**/*.ts",
+    "tests/**/*.ts",
     "tests/**/*.cjs"
   ]
 }

@@ -8,7 +8,7 @@
     "test:mobile": "vitest run --config vitest.config.ts apps/mobile",
     "test:web": "vitest run --config vitest.config.ts apps/viewer",
     "test:db": "node tests/db.smoke.cjs",
-    "test:functions": "node tests/functions.smoke.cjs",
+    "test:functions": "node tests/functions.smoke.cjs && vitest run --config vitest.config.ts tests/functions.test.ts",
     "test:e2e": "node tests/e2e.smoke.cjs",
     "typecheck": "tsc -p tsconfig.base.json --noEmit"
   },
