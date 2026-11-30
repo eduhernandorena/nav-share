@@ -12,6 +12,7 @@ describe("offline trip ending", () => {
       clearActiveTrip: vi.fn(async () => {
         order.push("clear-local");
       }),
+      readActiveTrip: vi.fn(async () => null),
       readPendingEnds: vi.fn(async () => [...pending]),
       writePendingEnds: vi.fn(async (tripIds: string[]) => {
         pending.clear();
@@ -40,6 +41,7 @@ describe("offline trip ending", () => {
     const dependencies = {
       stopBackgroundLocation: vi.fn(async () => undefined),
       clearActiveTrip: vi.fn(async () => undefined),
+      readActiveTrip: vi.fn(async () => ({ tripId: "trip-123" })),
       readPendingEnds: vi.fn(async () => [...pending]),
       writePendingEnds: vi.fn(async (tripIds: string[]) => {
         pending.clear();
@@ -55,6 +57,35 @@ describe("offline trip ending", () => {
     expect(pending.size).toBe(0);
   });
 
+  it("preserves newer active tracking when retrying an older pending end", async () => {
+    const pending = new Set(["trip-A"]);
+    let activeTripId: string | null = "trip-B";
+    const dependencies = {
+      stopBackgroundLocation: vi.fn(async () => {
+        activeTripId = null;
+      }),
+      clearActiveTrip: vi.fn(async (tripId: string) => {
+        if (activeTripId === tripId) activeTripId = null;
+      }),
+      readActiveTrip: vi.fn(async () =>
+        activeTripId ? { tripId: activeTripId } : null,
+      ),
+      readPendingEnds: vi.fn(async () => [...pending]),
+      writePendingEnds: vi.fn(async (tripIds: string[]) => {
+        pending.clear();
+        tripIds.forEach((tripId) => pending.add(tripId));
+      }),
+      revokeTrip: vi.fn(async () => undefined),
+    };
+    const service = createEndTripRetryService(dependencies);
+
+    await service.retryPendingEnds();
+
+    expect(activeTripId).toBe("trip-B");
+    expect(dependencies.stopBackgroundLocation).not.toHaveBeenCalled();
+    expect(pending.has("trip-A")).toBe(false);
+  });
+
   it("retries failed local stop and cleanup before clearing a server-confirmed end", async () => {
     const pending = new Set(["trip-123"]);
     const stopBackgroundLocation = vi
@@ -68,6 +99,7 @@ describe("offline trip ending", () => {
     const dependencies = {
       stopBackgroundLocation,
       clearActiveTrip,
+      readActiveTrip: vi.fn(async () => ({ tripId: "trip-123" })),
       readPendingEnds: vi.fn(async () => [...pending]),
       writePendingEnds: vi.fn(async (tripIds: string[]) => {
         pending.clear();
@@ -97,6 +129,7 @@ describe("offline trip ending", () => {
     const dependencies = {
       stopBackgroundLocation: vi.fn(async () => undefined),
       clearActiveTrip: vi.fn(async () => undefined),
+      readActiveTrip: vi.fn(async () => null),
       readPendingEnds: vi.fn(async () => []),
       writePendingEnds: vi.fn(async () => undefined),
       revokeTrip: vi.fn(async () => undefined),

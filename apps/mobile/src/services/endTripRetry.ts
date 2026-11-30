@@ -1,6 +1,6 @@
 import NetInfo from "@react-native-community/netinfo";
 import * as SecureStore from "expo-secure-store";
-import { clearActiveTrip } from "../features/trip/tripStorage";
+import { clearActiveTrip, readActiveTrip } from "../features/trip/tripStorage";
 import { endTripOnServer } from "./tripApi";
 import { stopBackgroundLocation } from "../location/backgroundLocation";
 import { createEndTripRetryService } from "./endTripRetryCore";
@@ -34,6 +34,7 @@ async function writePendingEnds(tripIds: string[]): Promise<void> {
 const retryService = createEndTripRetryService({
   stopBackgroundLocation,
   clearActiveTrip,
+  readActiveTrip,
   readPendingEnds,
   writePendingEnds,
   revokeTrip: endTripOnServer,

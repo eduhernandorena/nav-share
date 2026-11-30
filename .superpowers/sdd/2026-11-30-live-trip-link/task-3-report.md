@@ -70,3 +70,13 @@ Added failure-first coverage where both local operations fail on the first retry
 
 - `pnpm test:mobile` — **PASS**, 6 files / 19 tests.
 - `pnpm typecheck` — **PASS**.
+
+## Scoped re-review: preserve newer active trip during old-end retry
+
+A retry for an older queued trip previously called the global background-location stop before clearing that trip. If trip A had ended offline and trip B had since started, retrying A could stop B's active tracking. Retry cleanup now reads the active trip and stops background location only when its ID matches the queued trip; trip-specific active-state cleanup and server revocation still run for old queued trips.
+
+Added a regression test with pending trip A and active trip B. The test failed before the fix because the global stop cleared B, then passed after the change; it verifies B remains active while A is revoked and removed from the pending queue.
+
+- `pnpm exec vitest run --config vitest.config.ts apps/mobile/src/services/endTripRetry.test.ts` — **PASS**, 1 file / 5 tests.
+- `pnpm test:mobile` — **PASS**, 6 files / 20 tests.
+- `pnpm typecheck` — **PASS**.
