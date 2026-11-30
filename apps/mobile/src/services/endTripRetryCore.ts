@@ -23,12 +23,16 @@ export function createEndTripRetryService(
     return write;
   }
 
-  async function revoke(tripId: string): Promise<"confirmed" | "pending"> {
+  async function revoke(
+    tripId: string,
+    localCleanupSucceeded = true,
+  ): Promise<"confirmed" | "pending"> {
     try {
       await dependencies.revokeTrip(tripId);
     } catch {
       return "pending";
     }
+    if (!localCleanupSucceeded) return "pending";
     try {
       await updatePending((tripIds) => tripIds.filter((id) => id !== tripId));
     } catch {
@@ -39,7 +43,22 @@ export function createEndTripRetryService(
 
   async function retryPendingEnds(): Promise<void> {
     const tripIds = await dependencies.readPendingEnds();
-    await Promise.all(tripIds.map((tripId) => revoke(tripId)));
+    await Promise.all(
+      tripIds.map(async (tripId) => {
+        let localCleanupSucceeded = true;
+        try {
+          await dependencies.stopBackgroundLocation();
+        } catch {
+          localCleanupSucceeded = false;
+        }
+        try {
+          await dependencies.clearActiveTrip(tripId);
+        } catch {
+          localCleanupSucceeded = false;
+        }
+        await revoke(tripId, localCleanupSucceeded);
+      }),
+    );
   }
 
   async function endTrip(
@@ -49,15 +68,16 @@ export function createEndTripRetryService(
     if (running) return running;
 
     const operation = (async () => {
+      let localCleanupSucceeded = true;
       try {
         await dependencies.stopBackgroundLocation();
       } catch {
-        // Continue with local state removal and server revocation.
+        localCleanupSucceeded = false;
       }
       try {
         await dependencies.clearActiveTrip(tripId);
       } catch {
-        // The server end operation still prevents further accepted updates.
+        localCleanupSucceeded = false;
       }
       try {
         await updatePending((tripIds) =>
@@ -66,7 +86,7 @@ export function createEndTripRetryService(
       } catch {
         // Attempt immediate revocation even if local persistence is unavailable.
       }
-      return { status: await revoke(tripId) };
+      return { status: await revoke(tripId, localCleanupSucceeded) };
     })();
 
     inFlight.set(tripId, operation);

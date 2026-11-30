@@ -55,6 +55,44 @@ describe("offline trip ending", () => {
     expect(pending.size).toBe(0);
   });
 
+  it("retries failed local stop and cleanup before clearing a server-confirmed end", async () => {
+    const pending = new Set(["trip-123"]);
+    const stopBackgroundLocation = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValueOnce(new Error("stop failed"))
+      .mockResolvedValue(undefined);
+    const clearActiveTrip = vi
+      .fn<(tripId: string) => Promise<void>>()
+      .mockRejectedValueOnce(new Error("cleanup failed"))
+      .mockResolvedValue(undefined);
+    const dependencies = {
+      stopBackgroundLocation,
+      clearActiveTrip,
+      readPendingEnds: vi.fn(async () => [...pending]),
+      writePendingEnds: vi.fn(async (tripIds: string[]) => {
+        pending.clear();
+        tripIds.forEach((tripId) => pending.add(tripId));
+      }),
+      revokeTrip: vi.fn(async () => undefined),
+    };
+    const service = createEndTripRetryService(dependencies);
+
+    await service.retryPendingEnds();
+
+    expect(stopBackgroundLocation).toHaveBeenCalledTimes(1);
+    expect(clearActiveTrip).toHaveBeenCalledWith("trip-123");
+    expect(clearActiveTrip).toHaveBeenCalledTimes(1);
+    expect(dependencies.revokeTrip).toHaveBeenCalledTimes(1);
+    expect(pending.has("trip-123")).toBe(true);
+
+    await service.retryPendingEnds();
+
+    expect(stopBackgroundLocation).toHaveBeenCalledTimes(2);
+    expect(clearActiveTrip).toHaveBeenCalledTimes(2);
+    expect(dependencies.revokeTrip).toHaveBeenCalledTimes(2);
+    expect(pending.has("trip-123")).toBe(false);
+  });
+
   it("returns confirmed when online revocation succeeds", async () => {
     const dependencies = {
       stopBackgroundLocation: vi.fn(async () => undefined),
