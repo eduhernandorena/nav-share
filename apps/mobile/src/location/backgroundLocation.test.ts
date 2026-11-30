@@ -43,6 +43,27 @@ describe("background location", () => {
     expect(dependencies.registerTask).not.toHaveBeenCalled();
   });
 
+  it("does not stop background updates for a different active trip", async () => {
+    const dependencies = {
+      getBackgroundPermission: vi.fn(async () => true),
+      isTaskRegistered: vi.fn(async () => true),
+      registerTask: vi.fn(async () => undefined),
+      unregisterTask: vi.fn(async () => undefined),
+      getActiveTrip: vi.fn(async () => ({
+        ...activeTrip(),
+        tripId: "trip-B",
+      })),
+      saveActiveTrip: vi.fn(async () => undefined),
+      updateLocation: vi.fn(async () => "updated" as const),
+      now: () => new Date("2026-11-30T12:00:00.000Z"),
+    };
+    const service = createBackgroundLocationService(dependencies);
+
+    await service.stop("trip-A");
+
+    expect(dependencies.unregisterTask).not.toHaveBeenCalled();
+  });
+
   it("serializes concurrent callbacks with increasing persisted sequences", async () => {
     const trip = activeTrip();
     const sequences: number[] = [];

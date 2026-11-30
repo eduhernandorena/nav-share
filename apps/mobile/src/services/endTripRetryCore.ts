@@ -1,5 +1,5 @@
 export interface EndTripRetryDependencies {
-  stopBackgroundLocation(): Promise<void>;
+  stopBackgroundLocation(expectedTripId?: string): Promise<void>;
   clearActiveTrip(tripId: string): Promise<void>;
   readActiveTrip(): Promise<{ tripId: string } | null>;
   readPendingEnds(): Promise<string[]>;
@@ -50,7 +50,7 @@ export function createEndTripRetryService(
         try {
           const activeTrip = await dependencies.readActiveTrip();
           if (activeTrip?.tripId === tripId) {
-            await dependencies.stopBackgroundLocation();
+            await dependencies.stopBackgroundLocation(tripId);
           }
         } catch {
           localCleanupSucceeded = false;
@@ -74,7 +74,7 @@ export function createEndTripRetryService(
     const operation = (async () => {
       let localCleanupSucceeded = true;
       try {
-        await dependencies.stopBackgroundLocation();
+        await dependencies.stopBackgroundLocation(tripId);
       } catch {
         localCleanupSucceeded = false;
       }

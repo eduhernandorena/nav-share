@@ -76,8 +76,12 @@ export function createBackgroundLocationService(
       }
     },
 
-    async stop(): Promise<void> {
+    async stop(expectedTripId?: string): Promise<void> {
       if (await dependencies.isTaskRegistered()) {
+        if (
+          expectedTripId !== undefined &&
+          (await dependencies.getActiveTrip())?.tripId !== expectedTripId
+        ) return;
         await dependencies.unregisterTask();
       }
     },

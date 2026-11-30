@@ -80,3 +80,13 @@ Added a regression test with pending trip A and active trip B. The test failed b
 - `pnpm exec vitest run --config vitest.config.ts apps/mobile/src/services/endTripRetry.test.ts` — **PASS**, 1 file / 5 tests.
 - `pnpm test:mobile` — **PASS**, 6 files / 20 tests.
 - `pnpm typecheck` — **PASS**.
+
+## Scoped re-review: close the trip replacement cleanup race
+
+The prior active-trip check in `retryPendingEnds` could become stale before the global stop ran. Background-location stop now accepts an optional expected trip ID and rechecks the currently active trip immediately before unregistering the task. Both retry cleanup and direct end-trip cleanup pass their trip ID, so a stale cleanup cannot stop a replacement trip.
+
+Added a concurrency regression that reads active trip A, swaps active state to B before stop executes, and verifies B remains active; a background-location service test also verifies a mismatched expected ID does not unregister tracking. Both new tests failed before the fix and pass afterward.
+
+- Targeted mobile tests — **PASS**, 2 files / 12 tests.
+- `pnpm test:mobile` — **PASS**, 6 files / 21 tests.
+- `pnpm typecheck` — **PASS**.

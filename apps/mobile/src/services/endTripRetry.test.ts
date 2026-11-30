@@ -59,17 +59,20 @@ describe("offline trip ending", () => {
 
   it("preserves newer active tracking when retrying an older pending end", async () => {
     const pending = new Set(["trip-A"]);
-    let activeTripId: string | null = "trip-B";
+    let activeTripId: string | null = "trip-A";
     const dependencies = {
-      stopBackgroundLocation: vi.fn(async () => {
+      stopBackgroundLocation: vi.fn(async (expectedTripId?: string) => {
+        if (expectedTripId && activeTripId !== expectedTripId) return;
         activeTripId = null;
       }),
       clearActiveTrip: vi.fn(async (tripId: string) => {
         if (activeTripId === tripId) activeTripId = null;
       }),
-      readActiveTrip: vi.fn(async () =>
-        activeTripId ? { tripId: activeTripId } : null,
-      ),
+      readActiveTrip: vi.fn(async () => {
+        const activeTrip = activeTripId ? { tripId: activeTripId } : null;
+        activeTripId = "trip-B";
+        return activeTrip;
+      }),
       readPendingEnds: vi.fn(async () => [...pending]),
       writePendingEnds: vi.fn(async (tripIds: string[]) => {
         pending.clear();
@@ -82,7 +85,7 @@ describe("offline trip ending", () => {
     await service.retryPendingEnds();
 
     expect(activeTripId).toBe("trip-B");
-    expect(dependencies.stopBackgroundLocation).not.toHaveBeenCalled();
+    expect(dependencies.stopBackgroundLocation).toHaveBeenCalledWith("trip-A");
     expect(pending.has("trip-A")).toBe(false);
   });
 

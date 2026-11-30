@@ -71,5 +71,5 @@ export const startBackgroundLocation = (
   tripId: string,
 ): Promise<void> => backgroundLocationService.start(tripId);
 
-export const stopBackgroundLocation = (): Promise<void> =>
-  backgroundLocationService.stop();
+export const stopBackgroundLocation = (expectedTripId?: string): Promise<void> =>
+  backgroundLocationService.stop(expectedTripId);
