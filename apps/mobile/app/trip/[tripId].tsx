@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { getLocationFreshness } from "../../src/features/trip/tripLifecycle";
 import { clearActiveTrip, readActiveTrip, type ActiveTripRecord } from "../../src/features/trip/tripStorage";
 import { endTrip } from "../../src/services/endTripRetry";
+import { buildNavigationUrl } from "../../src/services/navigationLinks";
 import { shareTripLink } from "../../src/services/shareTripLink";
 
 function locationLabel(activeTrip: ActiveTripRecord): string {
@@ -51,6 +52,16 @@ export default function ActiveTripScreen() {
       setMessage("");
     } catch {
       setMessage("The share sheet could not be opened. Try again.");
+    }
+  }
+
+  async function onNavigate(provider: "waze" | "google-maps") {
+    if (!activeTrip) return;
+    try {
+      await Linking.openURL(buildNavigationUrl(provider, activeTrip.destination));
+      setMessage("");
+    } catch {
+      setMessage("The navigation app could not be opened. Try again.");
     }
   }
 
@@ -145,6 +156,23 @@ export default function ActiveTripScreen() {
             {activeTrip.destination.latitude.toFixed(5)}, {activeTrip.destination.longitude.toFixed(5)}
           </Text>
         </View>
+        <Text style={styles.destinationLabel}>Navigate with</Text>
+        <View style={styles.navigationRow}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void onNavigate("waze")}
+            style={styles.navigationButton}
+          >
+            <Text style={styles.navigationButtonText}>Waze</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void onNavigate("google-maps")}
+            style={styles.navigationButton}
+          >
+            <Text style={styles.navigationButtonText}>Google Maps</Text>
+          </Pressable>
+        </View>
         <Pressable onPress={onShareAgain} style={styles.button}>
           <Text style={styles.buttonText}>Share link again</Text>
         </Pressable>
@@ -198,6 +226,16 @@ const styles = StyleSheet.create({
   },
   destinationLabel: { color: "#617387", fontSize: 12, fontWeight: "700" },
   coordinates: { color: "#20344c", fontSize: 16, fontWeight: "600", marginTop: 5 },
+  navigationRow: { flexDirection: "row", gap: 10, marginTop: 10 },
+  navigationButton: {
+    alignItems: "center",
+    backgroundColor: "#eaf1fb",
+    borderRadius: 12,
+    flex: 1,
+    justifyContent: "center",
+    minHeight: 48,
+  },
+  navigationButtonText: { color: "#2167d5", fontSize: 15, fontWeight: "700" },
   button: {
     alignItems: "center",
     backgroundColor: "#2167d5",
