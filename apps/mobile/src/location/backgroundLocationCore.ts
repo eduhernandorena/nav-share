@@ -1,0 +1,95 @@
+import {
+  isValidCoordinates,
+  type Coordinates,
+  type UpdateLocationInput,
+} from "../../../../packages/contracts/src/trip";
+import { isPreciseLocationAccuracy } from "./locationAccuracy";
+import type { ActiveTripRecord } from "../features/trip/tripStorage";
+
+export const BACKGROUND_LOCATION_OPTIONS = {
+  timeInterval: 10_000,
+  distanceInterval: 25,
+  pausesUpdatesAutomatically: false,
+};
+
+interface LocationSample {
+  coords: Coordinates;
+  accuracy: number | null;
+  timestamp: number;
+}
+
+export interface BackgroundLocationDependencies {
+  getBackgroundPermission(): Promise<boolean>;
+  isTaskRegistered(): Promise<boolean>;
+  registerTask(options: typeof BACKGROUND_LOCATION_OPTIONS): Promise<void>;
+  unregisterTask(): Promise<void>;
+  getActiveTrip(): Promise<ActiveTripRecord | null>;
+  saveActiveTrip(trip: ActiveTripRecord): Promise<void>;
+  updateLocation(input: UpdateLocationInput): Promise<"updated" | "ignored">;
+  now(): Date;
+}
+
+export function createBackgroundLocationService(
+  dependencies: BackgroundLocationDependencies,
+) {
+  let updateQueue: Promise<void> = Promise.resolve();
+
+  async function sendLocation(sample: LocationSample): Promise<void> {
+    if (
+      !isValidCoordinates(sample.coords) ||
+      !isPreciseLocationAccuracy(sample.accuracy)
+    ) return;
+    const activeTrip = await dependencies.getActiveTrip();
+    if (!activeTrip) return;
+
+    const sequence = activeTrip.sequence + 1;
+    const nextTrip: ActiveTripRecord = { ...activeTrip, sequence };
+    await dependencies.saveActiveTrip(nextTrip);
+
+    try {
+      const status = await dependencies.updateLocation({
+        tripId: activeTrip.tripId,
+        sequence,
+        coordinates: sample.coords,
+      });
+      if (status !== "updated") return;
+      await dependencies.saveActiveTrip({
+        ...nextTrip,
+        lastLocationAt: dependencies.now().toISOString(),
+      });
+    } catch {
+      // Keep the sequence consumed so later updates cannot reuse it.
+    }
+  }
+
+  return {
+    async start(tripId: string): Promise<void> {
+      if (!(await dependencies.getBackgroundPermission())) {
+        throw new Error("Background location permission is required");
+      }
+      const activeTrip = await dependencies.getActiveTrip();
+      if (!activeTrip || activeTrip.tripId !== tripId) {
+        throw new Error("Active trip state is missing");
+      }
+      if (!(await dependencies.isTaskRegistered())) {
+        await dependencies.registerTask(BACKGROUND_LOCATION_OPTIONS);
+      }
+    },
+
+    async stop(): Promise<void> {
+      if (await dependencies.isTaskRegistered()) {
+        await dependencies.unregisterTask();
+      }
+    },
+
+    processLocations(locations: LocationSample[]): Promise<void> {
+      const work = updateQueue.then(async () => {
+        for (const location of locations) {
+          await sendLocation(location);
+        }
+      });
+      updateQueue = work.catch(() => undefined);
+      return work;
+    },
+  };
+}
