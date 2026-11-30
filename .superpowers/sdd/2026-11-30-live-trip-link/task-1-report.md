@@ -76,3 +76,11 @@
 - `pnpm test:contracts` — passed; 1 test file, 30 tests passed.
 - `pnpm typecheck` — passed with no TypeScript errors.
 - `git diff --check` — passed with no whitespace errors.
+
+## Follow-up Review Fix: Commented TOML Headers
+
+- Updated the section-header matching in `tests/db.smoke.cjs` and `tests/functions.smoke.cjs` to recognize TOML table headers followed by trailing comments, including when finding the next section boundary.
+- Red-phase probe reproduced the issue: both smoke scripts incorrectly accepted API settings from `[unrelated] # comment`; the DB check similarly accepted a `major_version` leaked from a later commented section.
+- Regression probes passed: commented target headers `[api] # ...` and `[db] # ...` are accepted, while API/DB values under unrelated commented headers cannot satisfy the section checks.
+- `pnpm test:db` — passed.
+- `pnpm test:functions` — passed.

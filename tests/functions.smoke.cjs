@@ -21,14 +21,18 @@ const config = fs.readFileSync(configPath, "utf8");
 const contract = fs.readFileSync(contractPath, "utf8");
 
 function getSection(name) {
-  const header = new RegExp(`^\\[${name}\\][ \\t]*\\r?$`, "m");
+  const header = new RegExp(
+    `^\\[${name}\\][ \\t]*(?:\\#[^\\r\\n]*)?\\r?$`,
+    "m",
+  );
   const match = header.exec(config);
   assert.ok(match, `Missing [${name}] section`);
 
   const contentStart = match.index + match[0].length;
-  const nextHeader = /^[ \t]*\[[^\]\r\n]+\][ \t]*\r?$/m.exec(
-    config.slice(contentStart),
-  );
+  const nextHeader =
+    /^[ \t]*\[[^\]\r\n]+\][ \t]*(?:\#[^\r\n]*)?\r?$/m.exec(
+      config.slice(contentStart),
+    );
   return config.slice(
     contentStart,
     nextHeader ? contentStart + nextHeader.index : undefined,
