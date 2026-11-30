@@ -20,8 +20,22 @@ for (const requiredPath of [configPath, contractPath, contractTestPath]) {
 const config = fs.readFileSync(configPath, "utf8");
 const contract = fs.readFileSync(contractPath, "utf8");
 
-assert.match(config, /^\[api\]\s*$/m);
-assert.match(config, /^\s*enabled\s*=\s*true\s*$/m);
+function getSection(name) {
+  const header = new RegExp(`^\\[${name}\\][ \\t]*\\r?$`, "m");
+  const match = header.exec(config);
+  assert.ok(match, `Missing [${name}] section`);
+
+  const contentStart = match.index + match[0].length;
+  const nextHeader = /^[ \t]*\[[^\]\r\n]+\][ \t]*\r?$/m.exec(
+    config.slice(contentStart),
+  );
+  return config.slice(
+    contentStart,
+    nextHeader ? contentStart + nextHeader.index : undefined,
+  );
+}
+
+assert.match(getSection("api"), /^\s*enabled\s*=\s*true\s*$/m);
 assert.match(contract, /export function isTripStatus\s*\(/);
 assert.match(contract, /export function isValidCoordinates\s*\(/);
 assert.match(

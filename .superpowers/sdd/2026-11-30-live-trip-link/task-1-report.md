@@ -66,3 +66,13 @@
 - Missing-input probes — all rejected as expected: `tests/db.smoke.cjs` exited 1 with `supabase/config.toml` temporarily absent; `tests/functions.smoke.cjs` exited 1 with `packages/contracts/src/trip.ts` temporarily absent; `tests/e2e.smoke.cjs` exited 1 with `apps/viewer/app/t/[token]/page.tsx` temporarily absent. All files were restored.
 - `git diff --check` — passed with no whitespace errors.
 - Follow-up commit: `fix: validate scaffold smoke checks`.
+
+## Follow-up Review Fix
+
+- Updated `tests/db.smoke.cjs` and `tests/functions.smoke.cjs` to isolate each TOML table before checking its settings, preventing unrelated sections from satisfying the `[api]` and `[db]` assertions.
+- Regression probes confirmed both scripts reject an `[api]` setting moved to an unrelated section, and the DB script rejects a `[db]` major version supplied only by an unrelated section.
+- `pnpm test:db` — passed.
+- `pnpm test:functions` — passed.
+- `pnpm test:contracts` — passed; 1 test file, 30 tests passed.
+- `pnpm typecheck` — passed with no TypeScript errors.
+- `git diff --check` — passed with no whitespace errors.
