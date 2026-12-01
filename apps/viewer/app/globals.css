@@ -1,0 +1,140 @@
+:root {
+  color-scheme: light;
+  font-family: ui-sans-serif, "Segoe UI", system-ui, sans-serif;
+  color: #19322c;
+  background: #f2f5f2;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+.viewer-shell {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: clamp(1rem, 4vw, 3rem);
+  background:
+    radial-gradient(ellipse at 12% 8%, rgba(196, 220, 207, 0.6), transparent 34rem),
+    #f2f5f2;
+}
+
+.viewer-card {
+  width: min(100%, 56rem);
+  padding: clamp(1.25rem, 4vw, 3rem);
+  border: 1px solid #e1e9e3;
+  border-radius: 1.5rem;
+  background: #fff;
+  box-shadow: 0 1.5rem 4rem rgba(32, 63, 50, 0.09);
+}
+
+.viewer-header {
+  margin-bottom: 1.7rem;
+}
+
+.viewer-header h1 {
+  margin: 0 0 0.45rem;
+  font-size: clamp(1.8rem, 5vw, 2.45rem);
+  letter-spacing: -0.045em;
+}
+
+.viewer-header p,
+.privacy-note,
+.viewer-message {
+  color: #64746d;
+  line-height: 1.55;
+}
+
+.viewer-header p {
+  max-width: 34rem;
+  margin: 0;
+}
+
+.trip-status-block {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.7rem 1rem;
+  min-height: 2rem;
+}
+
+.trip-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0;
+  color: #245d4f;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.trip-status__dot {
+  width: 0.62rem;
+  height: 0.62rem;
+  border-radius: 50%;
+  background: #347e67;
+  box-shadow: 0 0 0 0.25rem #e3f2e9;
+}
+
+.trip-status--stale,
+.trip-status--unavailable,
+.trip-status--not-found,
+.trip-status--ended,
+.trip-status--loading {
+  color: #6a5942;
+}
+
+.trip-status--stale .trip-status__dot,
+.trip-status--unavailable .trip-status__dot,
+.trip-status--not-found .trip-status__dot,
+.trip-status--ended .trip-status__dot,
+.trip-status--loading .trip-status__dot {
+  background: #b98542;
+  box-shadow: 0 0 0 0.25rem #f7efdf;
+}
+
+.last-updated {
+  margin: 0;
+  color: #75837d;
+  font-size: 0.84rem;
+}
+
+.trip-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-top: 1.55rem;
+}
+
+.trip-summary span {
+  color: #75837d;
+  font-size: 0.8rem;
+}
+
+.trip-summary strong {
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.privacy-note {
+  margin: 1rem 0 0;
+  font-size: 0.84rem;
+}
+
+.viewer-message {
+  margin: 1.5rem 0 0;
+}
+
+@media (max-width: 480px) {
+  .viewer-card {
+    border-radius: 1.15rem;
+  }
+}
