@@ -199,6 +199,32 @@ describe("background location", () => {
     expect(trip.lastLocationAt).toBeNull();
   });
 
+  it("does not upload a background fix older than the viewer freshness window", async () => {
+    const trip = activeTrip();
+    const dependencies = {
+      getBackgroundPermission: vi.fn(async () => true),
+      isTaskRegistered: vi.fn(async () => true),
+      registerTask: vi.fn(async () => undefined),
+      unregisterTask: vi.fn(async () => undefined),
+      getActiveTrip: vi.fn(async () => ({ ...trip })),
+      saveActiveTrip: vi.fn(async (value: typeof trip) => {
+        Object.assign(trip, value);
+      }),
+      updateLocation: vi.fn(async () => "updated" as const),
+      now: () => new Date("2026-11-30T12:00:00.000Z"),
+    };
+    const service = createBackgroundLocationService(dependencies);
+
+    await service.processLocations([{
+      coords: { latitude: 40.1, longitude: -73.9 },
+      accuracy: 5,
+      timestamp: Date.parse("2026-11-30T11:59:29.999Z"),
+    }]);
+
+    expect(dependencies.updateLocation).not.toHaveBeenCalled();
+    expect(trip.lastLocationAt).toBeNull();
+  });
+
   it("does not mark a server-ignored sequence as a fresh location", async () => {
     const trip = activeTrip();
     const dependencies = {

@@ -57,6 +57,45 @@ describe("offline trip ending", () => {
     expect(pending.size).toBe(0);
   });
 
+  it("retains the active trip after a failed stop so retry can unregister tracking", async () => {
+    const pending = new Set<string>();
+    let activeTripId: string | null = "trip-123";
+    let taskRegistered = true;
+    const stopBackgroundLocation = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValueOnce(new Error("stop failed"))
+      .mockImplementation(async () => {
+        taskRegistered = false;
+      });
+    const dependencies = {
+      stopBackgroundLocation,
+      clearActiveTrip: vi.fn(async (tripId: string) => {
+        if (activeTripId === tripId) activeTripId = null;
+      }),
+      readActiveTrip: vi.fn(async () =>
+        activeTripId ? { tripId: activeTripId } : null,
+      ),
+      readPendingEnds: vi.fn(async () => [...pending]),
+      writePendingEnds: vi.fn(async (tripIds: string[]) => {
+        pending.clear();
+        tripIds.forEach((tripId) => pending.add(tripId));
+      }),
+      revokeTrip: vi
+        .fn<() => Promise<void>>()
+        .mockRejectedValueOnce(new Error("offline"))
+        .mockResolvedValue(undefined),
+    };
+    const service = createEndTripRetryService(dependencies);
+
+    await service.endTrip("trip-123");
+    await service.retryPendingEnds();
+
+    expect(stopBackgroundLocation).toHaveBeenCalledTimes(2);
+    expect(taskRegistered).toBe(false);
+    expect(activeTripId).toBeNull();
+    expect(pending.has("trip-123")).toBe(false);
+  });
+
   it("preserves newer active tracking when retrying an older pending end", async () => {
     const pending = new Set(["trip-A"]);
     let activeTripId: string | null = "trip-A";
@@ -115,16 +154,22 @@ describe("offline trip ending", () => {
     await service.retryPendingEnds();
 
     expect(stopBackgroundLocation).toHaveBeenCalledTimes(1);
-    expect(clearActiveTrip).toHaveBeenCalledWith("trip-123");
-    expect(clearActiveTrip).toHaveBeenCalledTimes(1);
+    expect(clearActiveTrip).not.toHaveBeenCalled();
     expect(dependencies.revokeTrip).toHaveBeenCalledTimes(1);
     expect(pending.has("trip-123")).toBe(true);
 
     await service.retryPendingEnds();
 
     expect(stopBackgroundLocation).toHaveBeenCalledTimes(2);
-    expect(clearActiveTrip).toHaveBeenCalledTimes(2);
+    expect(clearActiveTrip).toHaveBeenCalledTimes(1);
     expect(dependencies.revokeTrip).toHaveBeenCalledTimes(2);
+    expect(pending.has("trip-123")).toBe(true);
+
+    await service.retryPendingEnds();
+
+    expect(stopBackgroundLocation).toHaveBeenCalledTimes(3);
+    expect(clearActiveTrip).toHaveBeenCalledTimes(2);
+    expect(dependencies.revokeTrip).toHaveBeenCalledTimes(3);
     expect(pending.has("trip-123")).toBe(false);
   });
 

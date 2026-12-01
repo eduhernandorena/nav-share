@@ -47,6 +47,7 @@ export function createEndTripRetryService(
     await Promise.all(
       tripIds.map(async (tripId) => {
         let localCleanupSucceeded = true;
+        let shouldClearActiveTrip = true;
         try {
           const activeTrip = await dependencies.readActiveTrip();
           if (activeTrip?.tripId === tripId) {
@@ -54,11 +55,14 @@ export function createEndTripRetryService(
           }
         } catch {
           localCleanupSucceeded = false;
+          shouldClearActiveTrip = false;
         }
-        try {
-          await dependencies.clearActiveTrip(tripId);
-        } catch {
-          localCleanupSucceeded = false;
+        if (shouldClearActiveTrip) {
+          try {
+            await dependencies.clearActiveTrip(tripId);
+          } catch {
+            localCleanupSucceeded = false;
+          }
         }
         await revoke(tripId, localCleanupSucceeded);
       }),
@@ -73,15 +77,19 @@ export function createEndTripRetryService(
 
     const operation = (async () => {
       let localCleanupSucceeded = true;
+      let shouldClearActiveTrip = true;
       try {
         await dependencies.stopBackgroundLocation(tripId);
       } catch {
         localCleanupSucceeded = false;
+        shouldClearActiveTrip = false;
       }
-      try {
-        await dependencies.clearActiveTrip(tripId);
-      } catch {
-        localCleanupSucceeded = false;
+      if (shouldClearActiveTrip) {
+        try {
+          await dependencies.clearActiveTrip(tripId);
+        } catch {
+          localCleanupSucceeded = false;
+        }
       }
       try {
         await updatePending((tripIds) =>

@@ -6,6 +6,8 @@ import {
 import { isPreciseLocationAccuracy } from "./locationAccuracy";
 import type { ActiveTripRecord } from "../features/trip/tripStorage";
 
+const LOCATION_FRESHNESS_MS = 30_000;
+
 export const BACKGROUND_LOCATION_OPTIONS = {
   timeInterval: 10_000,
   distanceInterval: 25,
@@ -47,6 +49,10 @@ export function createBackgroundLocationService(
   }
 
   async function sendLocation(sample: LocationSample): Promise<void> {
+    const sampleAge = dependencies.now().getTime() - sample.timestamp;
+    if (!Number.isFinite(sample.timestamp) || sampleAge > LOCATION_FRESHNESS_MS) {
+      return;
+    }
     if (
       !isValidCoordinates(sample.coords) ||
       !isPreciseLocationAccuracy(sample.accuracy)
